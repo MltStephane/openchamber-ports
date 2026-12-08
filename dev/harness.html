@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ports: mock host</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<iframe id="guest" src="../panel/index.html"></iframe>
+<script>
+// Mock OpenChamber host for headless captures. Fake data only: no service, no real process.
+// URL params: theme=light|dark, view=project|session|list, state=normal|loading|error|empty|one|long, current=1|0
+const params = new URLSearchParams(location.search);
+const themeName = params.get('theme') ?? 'light';
+const state = params.get('state') ?? 'normal';
+const view = params.get('view') ?? 'project';
+const now = Date.now();
+const min = 60000;
+
+const THEMES = {
+  light: { mode: 'light', tokens: { background: '#fdfcfa', elevated: '#f3f2f0', foreground: '#44443d', muted: '#696960', subtle: '#f7f6f4', border: '#e5e1debf', hover: '#0000000a', selection: '#a9998f2b', focus: '#b3501755', primary: '#b35017', mutedSurface: '#f7f6f4', elevatedForeground: '#44443d', active: '#00000014', selectionForeground: '#44443d', primaryForeground: '#ffffff', primaryText: '#934113', successText: '#496a2f', warningText: '#785c12', errorText: '#a04037', infoText: '#2761a7', success: '#517734', warning: '#886914', error: '#b7493f', info: '#2c6ebd', font: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif', mono: 'ui-monospace, "SFMono-Regular", "Menlo", "Cascadia Mono", "Segoe UI Mono", monospace', radius: '0.5625rem' } },
+  dark: { mode: 'dark', tokens: { background: '#120f0e', elevated: '#1b1918', foreground: '#dbd7cc', muted: '#949187', subtle: '#171616', border: '#242323bf', hover: '#ffffff0f', selection: '#c8c6c52b', focus: '#da7c4755', primary: '#da7c47', mutedSurface: '#0e0c0b', elevatedForeground: '#dbd7cc', active: '#ffffff1a', selectionForeground: '#dbd7cc', primaryForeground: '#000000', primaryText: '#e2996f', successText: '#76ad4f', warningText: '#c8841b', errorText: '#e17768', infoText: '#479fe6', success: '#76ad4f', warning: '#c67f13', error: '#da5b4a', info: '#479fe6', font: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif', mono: 'ui-monospace, "SFMono-Regular", "Menlo", "Cascadia Mono", "Segoe UI Mono", monospace', radius: '0.5625rem' } },
+};
+
+const H = '/home/demo/Projets';
+const PROJECTS = [
+  { id: 'p-shop', name: 'boutique-web', directory: `${H}/boutique-web` },
+  { id: 'p-api', name: 'api-facturation', directory: `${H}/api-facturation` },
+  { id: 'p-blog', name: 'blog', directory: `${H}/blog` },
+];
+const SESSIONS = [
+  { id: 'ses_current0001', title: 'Refonte du tunnel de paiement', projectId: 'p-shop', directory: `${H}/boutique-web` },
+  { id: 'ses_pdf00000002', title: 'Export PDF des factures', projectId: 'p-api', directory: `${H}/api-facturation` },
+  { id: 'ses_seo00000003', title: 'Audit SEO des articles', projectId: 'p-blog', directory: `${H}/blog` },
+];
+const S = (pid, ports, command, cwd, sessionId, ageMin, publicBind = false) => ({ pid, ports, publicBind, command, name: command.split(' ')[0].split('/').pop(), cwd, sessionId, startedAt: now - ageMin * min });
+let servers = [
+  S(41210, [5173], 'node /home/demo/Projets/boutique-web/node_modules/.bin/vite --port 5173', `${H}/boutique-web`, 'ses_current0001', 12),
+  S(41188, [8000], '/usr/bin/php8.4 artisan serve --port=8000', `${H}/boutique-web`, 'ses_current0001', 14),
+  S(39002, [8031], '/usr/bin/php8.4 -S 127.0.0.1:8031 -t public', `${H}/api-facturation`, 'ses_pdf00000002', 185),
+  S(38877, [41905, 41906], 'node ./node_modules/.bin/playwright run-server --host 127.0.0.1', `${H}/api-facturation`, 'ses_pdf00000002', 190),
+  S(30011, [4321], 'node /home/demo/Projets/blog/node_modules/.bin/astro dev --host', `${H}/blog`, 'ses_seo00000003', 60 * 26, true),
+  S(29120, [3000], 'python3 -m http.server 3000', '/tmp/maquette', null, 60 * 52),
+];
+if (state === 'empty') servers = [];
+if (state === 'one') servers = servers.slice(0, 1);
+if (state === 'long') {
+  servers.push(S(29555, [9229, 9230, 9231], 'node --inspect=0.0.0.0:9229 /home/demo/Projets/boutique-web/node_modules/.bin/vite-node scripts/regenerer-catalogue-complet-avec-images.ts --watch', `${H}/boutique-web`, 'ses_current0001', 3, true));
+  SESSIONS[0].title = 'Refonte complète du tunnel de paiement avec Stripe Checkout, Apple Pay et gestion des avoirs';
+}
+
+const guest = document.getElementById('guest');
+const env = { channel: 'openchamber.sdk', v: 1 };
+const reply = (id, payload) => guest.contentWindow.postMessage({ ...env, type: 'result', id, ok: true, ...(payload ? { payload } : {}) }, '*');
+const fail = (id, code, error) => guest.contentWindow.postMessage({ ...env, type: 'result', id, ok: false, code, error }, '*');
+const storage = new Map(view ? [['view', view]] : []);
+window.toasts = [];
+
+window.addEventListener('message', (event) => {
+  const m = event.data;
+  if (!m || m.channel !== 'openchamber.sdk') return;
+  if (m.type === 'hello') {
+    const current = params.get('current') === '0' ? null : SESSIONS[0];
+    guest.contentWindow.postMessage({ ...env, type: 'ready', payload: {
+      theme: THEMES[themeName], locale: params.get('locale') ?? 'fr', directory: current?.directory ?? null,
+      session: current ? { id: current.id, title: current.title, busy: false } : null,
+      surface: 'panel', connection: { connected: false, account: '' }, settings: {}, item: null,
+    } }, '*');
+    return;
+  }
+  if (m.type === 'workspace-read') {
+    const q = m.payload;
+    if (q.kind === 'projects') return reply(m.id, { kind: 'projects', state: 'ready', projects: PROJECTS });
+    if (q.kind === 'worktrees') return reply(m.id, { kind: 'worktrees', projectId: q.projectId, state: 'ready', worktrees: [] });
+    if (q.kind === 'sessions') {
+      const project = PROJECTS.find((p) => p.id === q.projectId);
+      return reply(m.id, { kind: 'sessions', projectId: q.projectId, state: 'ready', coverage: [{ directory: project.directory, state: 'ready' }],
+        sessions: SESSIONS.filter((s) => s.projectId === q.projectId).map((s) => ({ ...s, parentId: null, createdAt: now - 3 * 3600e3, updatedAt: now, archivedAt: null, worktree: null, activity: 'idle', outcome: null, items: [] })) });
+    }
+  }
+  if (m.type === 'storage') {
+    const p = m.payload;
+    if (p.op === 'get') return reply(m.id, storage.has(p.key) ? { storage: true, op: 'get', found: true, value: storage.get(p.key) } : { storage: true, op: 'get', found: false });
+    if (p.op === 'set') { storage.set(p.key, p.value); return reply(m.id, { storage: true, op: 'set' }); }
+    return reply(m.id, { storage: true, op: p.op, keys: [...storage.keys()] });
+  }
+  if (m.type === 'service-request') {
+    const { method, path } = m.payload;
+    if (state === 'loading') return; // never answers: the panel stays on its loading state
+    if (state === 'error') return reply(m.id, { status: 502, body: 'Service unavailable' });
+    if (method === 'GET' && path === '/servers') return reply(m.id, { status: 200, body: JSON.stringify({ servers }) });
+    if (method === 'POST' && path === '/stop') {
+      const { pids } = JSON.parse(m.payload.body);
+      servers = servers.filter((s) => !pids.includes(s.pid));
+      return reply(m.id, { status: 200, body: JSON.stringify({ stopped: pids.length, failed: [], unknown: [] }) });
+    }
+    return reply(m.id, { status: 404, body: '{}' });
+  }
+  if (m.type === 'toast') { window.toasts.push(m.payload); return reply(m.id); }
+  if (m.type === 'open-session') { window.opened = m.payload.sessionId; return reply(m.id); }
+  if (m.id) fail(m.id, 'UNSUPPORTED', `Mock host: ${m.type} not implemented`);
+});
+</script>
+</body>
+</html>

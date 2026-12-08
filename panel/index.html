@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Tokens. Colours come from the OpenChamber theme (--oc-*), set by applyHostReady.
+     Contrast measured on the real light / dark themes (WCAG ratio, text on its surface): see DESIGN.md. */
+  :root {
+    --ports-fg: var(--oc-fg);                     /* light 9.57 on bg, 9.09 on surface / dark 13.27, 13.57 */
+    --ports-muted: var(--oc-muted);               /* light 5.40 on bg, 5.13 on surface / dark 6.05, 6.19; idle tabs 4.95 / 5.55 */
+    --ports-accent: var(--oc-primary-text);       /* "This session" label, focus ring: 6.81 / 8.20 */
+    --ports-danger: var(--oc-error-text);         /* "Stop all", confirm question: 6.24 / 6.40 */
+    --ports-danger-solid: var(--oc-error);        /* filled confirm button with --ports-danger-on text: 5.20 / 5.58 */
+    --ports-danger-on: var(--oc-primary-fg);
+    --ports-warning: var(--oc-warning-text);      /* "network" badge text on its 8% tint: 4.88 / 6.33 */
+    --ports-warning-tint: color-mix(in srgb, var(--oc-warning) 8%, transparent);
+    --ports-bg: var(--oc-bg);
+    --ports-surface: var(--oc-muted-surface);     /* group card */
+    --ports-line: var(--oc-border);
+    --ports-hover: var(--oc-hover);
+    --ports-selected: var(--oc-bg);
+    --ports-track: var(--oc-elevated);
+
+    --ports-font: var(--oc-font, system-ui, sans-serif);
+    --ports-mono: var(--oc-mono, ui-monospace, monospace);
+    --ports-text-sm: 12px;   /* secondary lines, labels */
+    --ports-text-md: 13px;   /* tabs, buttons, group titles */
+    --ports-text-lg: 14px;   /* tool name and port */
+    --ports-text-xl: 17px;   /* panel title */
+
+    --ports-space-1: 4px;
+    --ports-space-2: 8px;
+    --ports-space-3: 12px;
+    --ports-space-4: 16px;
+    --ports-radius: 10px;
+    --ports-radius-sm: 8px;
+
+    /* Hit targets: compact with a mouse, 44 px on touch screens. */
+    --ports-target: 32px;
+    --ports-row: 40px;
+  }
+  @media (pointer: coarse) {
+    :root { --ports-target: 44px; --ports-row: 52px; }
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--ports-font); color: var(--ports-fg); background: var(--ports-bg); font-size: var(--ports-text-md); line-height: 1.4; }
+  h1, h2, p, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ports-accent); outline-offset: 1px; }
+
+  #root { display: flex; flex-direction: column; gap: var(--ports-space-3); padding: var(--ports-space-3); max-width: 720px; margin: 0 auto; }
+
+  /* Header */
+  .top { display: flex; align-items: center; gap: var(--ports-space-2); min-height: var(--ports-target); }
+  .top h1 { font-size: var(--ports-text-xl); font-weight: 650; }
+  .top-summary { flex: 1; text-align: end; color: var(--ports-muted); font-size: var(--ports-text-md); font-variant-numeric: tabular-nums; }
+
+  /* Buttons */
+  .icon-button { flex-shrink: 0; display: inline-grid; place-items: center; width: var(--ports-target); height: var(--ports-target); padding: 0; border: 0; border-radius: var(--ports-radius-sm); background: none; color: var(--ports-muted); cursor: pointer; }
+  .icon-button svg { width: 16px; height: 16px; }
+  .icon-button:hover { background: var(--ports-hover); color: var(--ports-fg); }
+  .icon-button.tone-danger:hover { color: var(--ports-danger); }
+  .icon-button:disabled { cursor: default; background: none; }
+  .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ports-line); border-top-color: var(--ports-muted); }
+  @media (prefers-reduced-motion: no-preference) {
+    .spinner { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(1turn); } }
+  }
+  .text-button { flex-shrink: 0; min-height: var(--ports-target); padding: 0 var(--ports-space-2); border: 0; border-radius: var(--ports-radius-sm); background: none; font-size: var(--ports-text-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .text-button:hover { background: var(--ports-hover); }
+  .text-button.tone-danger { color: var(--ports-danger); }
+  .text-button.tone-solid { background: var(--ports-danger-solid); color: var(--ports-danger-on); }
+  .text-button:disabled { color: var(--ports-muted); cursor: default; }
+
+  /* Segmented tabs */
+  .segmented { display: flex; gap: 2px; padding: 2px; border-radius: var(--ports-radius); background: var(--ports-track); }
+  .segmented [role="tab"] { flex: 1; min-height: calc(var(--ports-target) - 4px); border: 0; border-radius: var(--ports-radius-sm); background: none; color: var(--ports-muted); font-size: var(--ports-text-md); cursor: pointer; }
+  .segmented [role="tab"]:hover { color: var(--ports-fg); }
+  .segmented [aria-selected="true"] { background: var(--ports-selected); color: var(--ports-fg); font-weight: 600; box-shadow: 0 0 0 1px var(--ports-line); }
+
+  /* Sections and groups */
+  .view { display: flex; flex-direction: column; gap: var(--ports-space-3); }
+  .section-label { font-size: var(--ports-text-sm); font-weight: 600; color: var(--ports-muted); padding: var(--ports-space-1) 2px 0; margin-bottom: calc(var(--ports-space-1) - var(--ports-space-3)); }
+  .section-label.accent { color: var(--ports-accent); }
+  .group { display: flex; flex-direction: column; gap: var(--ports-space-1); }
+  .group-head { display: flex; align-items: center; gap: var(--ports-space-2); padding-inline: 2px; }
+  .group-text { flex: 1; min-width: 0; }
+  .group-title { display: block; max-width: 100%; font-size: var(--ports-text-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .group-sub { font-size: var(--ports-text-sm); color: var(--ports-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .link { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; border-radius: 4px; }
+  .link.group-title { display: flex; align-items: center; gap: 2px; min-height: 24px; }
+  .link .link-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (pointer: coarse) { .link.group-title, .segmented [role="tab"] { min-height: var(--ports-target); } }
+  .link:hover .link-text { text-decoration: underline; text-underline-offset: 2px; }
+  .chevron { color: var(--ports-muted); font-weight: 400; }
+  .confirm { display: flex; align-items: center; gap: var(--ports-space-1); flex-wrap: wrap; justify-content: flex-end; }
+  .confirm-text { font-size: var(--ports-text-sm); font-weight: 600; color: var(--ports-danger); }
+
+  /* Rows */
+  .rows { border-radius: var(--ports-radius); background: var(--ports-surface); box-shadow: inset 0 0 0 1px var(--ports-line); }
+  .row { display: grid; grid-template-columns: 4.25em minmax(0, 1fr) auto; align-items: center; gap: var(--ports-space-2); min-height: var(--ports-row); padding: 2px 2px 2px var(--ports-space-3); }
+  .row + .row { border-top: 1px solid var(--ports-line); }
+  .row-port { font-family: var(--ports-mono); font-size: var(--ports-text-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .row-main { min-width: 0; }
+  .row-tool { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--ports-text-lg); font-weight: 550; }
+  .tool-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .more-ports { flex-shrink: 0; font-family: var(--ports-mono); font-size: var(--ports-text-sm); font-weight: 400; color: var(--ports-muted); }
+  .row-meta { display: flex; gap: 0.35em; min-width: 0; font-size: var(--ports-text-sm); color: var(--ports-muted); white-space: nowrap; }
+  .meta-part { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .meta-part:first-child { flex-shrink: 0; }
+  .meta-sep { flex-shrink: 0; }
+  .link.meta-part { display: flex; }
+  .meta-session { font-size: inherit; color: inherit; }
+  .link.meta-session { color: var(--ports-fg); }
+  .badge { flex-shrink: 0; padding: 0 6px; border-radius: 5px; font-size: 11px; font-weight: 600; line-height: 18px; color: var(--ports-warning); background: var(--ports-warning-tint); }
+
+  .state { padding-top: var(--ports-space-2); }
+</style>
+</head>
+<body><div id="root"></div><script src="./main.js"></script></body>
+</html>

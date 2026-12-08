@@ -1,0 +1,39 @@
+{
+  "name": "openchamber-ports",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.9.1"
+    },
+    "id": "ports",
+    "name": "Ports",
+    "icon": "server",
+    "contributes": {
+      "capabilities": ["sessions"],
+      "panel": {
+        "id": "ports",
+        "name": "Ports",
+        "icon": "server",
+        "entry": "panel/index.html"
+      },
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host",
+        "keepRunning": true
+      },
+      "marks": true
+    }
+  },
+  "dependencies": {
+    "@openchamber/sdk": "2.9.1-canary.20261207.50"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}
